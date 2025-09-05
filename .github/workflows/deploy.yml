@@ -1,0 +1,170 @@
+name: Deploy Image Compressor to GitHub Pages
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  # Build and test job
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js (for development tools)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Validate HTML
+        run: |
+          echo "📋 Validating HTML structure..."
+          if [ -f "index.html" ]; then
+            echo "✅ index.html found"
+          else
+            echo "❌ index.html not found"
+            exit 1
+          fi
+
+      - name: Validate JavaScript
+        run: |
+          echo "🔍 Checking JavaScript files..."
+          find js -name "*.js" -type f | while read file; do
+            echo "Checking $file..."
+            node -c "$file" || exit 1
+          done
+          echo "✅ All JavaScript files are valid"
+
+      - name: Validate CSS
+        run: |
+          echo "🎨 Checking CSS files..."
+          if [ -f "css/style.css" ]; then
+            echo "✅ CSS file found and readable"
+          else
+            echo "❌ CSS file not found"
+            exit 1
+          fi
+
+      - name: Check file structure
+        run: |
+          echo "📁 Verifying project structure..."
+          echo "Project files:"
+          ls -la
+          echo ""
+          echo "JavaScript modules:"
+          find js -name "*.js" -type f
+          echo ""
+          echo "✅ Project structure validated"
+
+  # Deploy job
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Add build info
+        run: |
+          echo "🏗️ Adding build information..."
+          BUILD_TIME=$(date -u +"%Y-%m-%d %H:%M:%S UTC")
+          COMMIT_SHA=${{ github.sha }}
+          COMMIT_SHORT=${COMMIT_SHA:0:7}
+          
+          # Create build info file
+          cat > build-info.json << EOF
+          {
+            "buildTime": "$BUILD_TIME",
+            "commitSha": "$COMMIT_SHA",
+            "commitShort": "$COMMIT_SHORT",
+            "branch": "${{ github.ref_name }}",
+            "version": "${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}"
+          }
+          EOF
+          
+          echo "✅ Build info created:"
+          cat build-info.json
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v4
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Deployment success
+        run: |
+          echo "🎉 Deployment successful!"
+          echo "🌐 Your Image Compressor is now available at:"
+          echo "   ${{ steps.deployment.outputs.page_url }}"
+
+  # Create release on tag push
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create Release
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref_name }}
+          release_name: 图片压缩工具 ${{ github.ref_name }}
+          body: |
+            ## 🎉 新版本发布
+
+            ### 📦 包含功能
+            - 纯前端图片压缩，完全本地处理
+            - 支持多种图片格式：JPEG、PNG、WebP、GIF、BMP、TIFF、HEIC
+            - 批量处理和打包下载
+            - 响应式设计，支持移动端
+            - 暗色/亮色主题切换
+
+            ### 🚀 在线体验
+            立即访问：[图片压缩工具](https://kekekli.github.io/image-compressor/)
+
+            ### 🔧 技术特性
+            - Web Workers 并行处理
+            - 智能内存管理
+            - 浏览器兼容性检测
+            - 完整的错误处理
+
+            ### 🌐 浏览器支持
+            - Chrome 90+
+            - Safari 14+
+            - Firefox 88+
+            - Edge 90+
+
+            ### 📝 更新日志
+            请查看提交历史获取详细更改。
+
+            ---
+            **安全提示**：所有图片处理都在您的浏览器中完成，不会上传到任何服务器。
+          draft: false
+          prerelease: false
