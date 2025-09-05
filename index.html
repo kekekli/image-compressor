@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="纯前端图片压缩工具，支持JPEG、PNG、WebP格式，无需上传到服务器">
+    <title>图片压缩工具 - 纯前端在线压缩</title>
+    
+    <!-- Preload critical resources -->
+    <link rel="preload" href="css/style.css" as="style">
+    <link rel="preload" href="js/main.js" as="script">
+    
+    <!-- Styles -->
+    <link rel="stylesheet" href="css/style.css">
+    
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗜️</text></svg>">
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="loading-screen">
+        <div class="loading-spinner"></div>
+        <p>正在初始化压缩工具...</p>
+    </div>
+
+    <!-- Main Application -->
+    <div id="app" class="app hidden">
+        <!-- Header -->
+        <header class="header">
+            <div class="container">
+                <h1 class="logo">
+                    <span class="logo-icon">🗜️</span>
+                    图片压缩工具
+                </h1>
+                <div class="header-controls">
+                    <button id="theme-toggle" class="theme-toggle" title="切换主题">
+                        <span class="theme-icon">🌙</span>
+                    </button>
+                    <button id="settings-btn" class="settings-btn" title="设置">
+                        <span class="settings-icon">⚙️</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main">
+            <div class="container">
+                <!-- Upload Section -->
+                <section class="upload-section">
+                    <div class="upload-area" id="upload-area">
+                        <div class="upload-content">
+                            <div class="upload-icon">📁</div>
+                            <h2>选择或拖拽图片文件</h2>
+                            <p>支持 JPEG、PNG、WebP、GIF 格式</p>
+                            <p class="upload-limits">最大文件大小: <span id="max-file-size">100MB</span></p>
+                            <div class="upload-actions">
+                                <input type="file" id="file-input" accept="image/*" multiple>
+                                <label for="file-input" class="btn btn-primary">选择文件</label>
+                                <button id="paste-btn" class="btn btn-secondary" title="从剪贴板粘贴">📋 粘贴</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Compression Settings -->
+                <section class="settings-section hidden" id="settings-section">
+                    <div class="settings-panel">
+                        <h3>压缩设置</h3>
+                        <div class="settings-grid">
+                            <!-- Quality Setting -->
+                            <div class="setting-group">
+                                <label for="quality-slider">图片质量</label>
+                                <div class="slider-container">
+                                    <input type="range" id="quality-slider" min="0.1" max="1" step="0.1" value="0.8">
+                                    <span class="slider-value" id="quality-value">80%</span>
+                                </div>
+                            </div>
+
+                            <!-- Size Setting -->
+                            <div class="setting-group">
+                                <label>尺寸调整</label>
+                                <div class="size-controls">
+                                    <select id="size-preset">
+                                        <option value="original">原始尺寸</option>
+                                        <option value="1920x1080">1920×1080</option>
+                                        <option value="1280x720">1280×720</option>
+                                        <option value="800x600">800×600</option>
+                                        <option value="custom">自定义</option>
+                                    </select>
+                                    <div class="custom-size hidden" id="custom-size">
+                                        <input type="number" id="width-input" placeholder="宽度" min="1">
+                                        <span>×</span>
+                                        <input type="number" id="height-input" placeholder="高度" min="1">
+                                    </div>
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="maintain-aspect-ratio" checked>
+                                        <span>保持宽高比</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Format Setting -->
+                            <div class="setting-group">
+                                <label for="format-select">输出格式</label>
+                                <select id="format-select">
+                                    <option value="auto">自动选择</option>
+                                    <option value="image/jpeg">JPEG</option>
+                                    <option value="image/png">PNG</option>
+                                    <option value="image/webp">WebP</option>
+                                </select>
+                            </div>
+
+                            <!-- Advanced Settings -->
+                            <div class="setting-group">
+                                <label>高级选项</label>
+                                <div class="advanced-options">
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="strip-metadata" checked>
+                                        <span>移除元数据</span>
+                                    </label>
+                                    <label class="checkbox-label">
+                                        <input type="checkbox" id="progressive-jpeg">
+                                        <span>渐进式JPEG</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Batch Actions -->
+                        <div class="batch-actions hidden" id="batch-actions">
+                            <button id="compress-all-btn" class="btn btn-primary">压缩全部</button>
+                            <button id="clear-all-btn" class="btn btn-secondary">清空列表</button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- File List -->
+                <section class="files-section hidden" id="files-section">
+                    <h3>待处理文件 (<span id="files-count">0</span>)</h3>
+                    <div class="files-list" id="files-list">
+                        <!-- File items will be added dynamically -->
+                    </div>
+                </section>
+
+                <!-- Results Section -->
+                <section class="results-section hidden" id="results-section">
+                    <h3>压缩结果</h3>
+                    <div class="results-summary" id="results-summary">
+                        <!-- Summary will be added dynamically -->
+                    </div>
+                    <div class="results-list" id="results-list">
+                        <!-- Result items will be added dynamically -->
+                    </div>
+                    <div class="results-actions">
+                        <button id="download-all-btn" class="btn btn-primary hidden">打包下载全部</button>
+                        <button id="new-compression-btn" class="btn btn-secondary">开始新的压缩</button>
+                    </div>
+                </section>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <div class="container">
+                <p>&copy; 2024 图片压缩工具 | 纯前端实现，保护隐私</p>
+                <div class="footer-links">
+                    <a href="#" id="about-btn">关于</a>
+                    <a href="#" id="help-btn">帮助</a>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Modals -->
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>高级设置</h3>
+                <button class="modal-close" data-modal="settings-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="setting-group">
+                    <label for="max-file-size-input">最大文件大小 (MB)</label>
+                    <input type="number" id="max-file-size-input" min="1" max="500" value="100">
+                </div>
+                <div class="setting-group">
+                    <label for="worker-count">并行处理数量</label>
+                    <input type="number" id="worker-count" min="1" max="8" value="2">
+                </div>
+                <div class="setting-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="enable-debug">
+                        <span>启用调试模式</span>
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-modal="settings-modal">取消</button>
+                <button id="save-settings-btn" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- About Modal -->
+    <div id="about-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>关于图片压缩工具</h3>
+                <button class="modal-close" data-modal="about-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>这是一个纯前端的图片压缩工具，所有处理都在您的浏览器中完成，不会上传任何文件到服务器。</p>
+                <h4>特性：</h4>
+                <ul>
+                    <li>支持多种图片格式：JPEG、PNG、WebP、GIF</li>
+                    <li>批量处理多个文件</li>
+                    <li>智能质量调整</li>
+                    <li>跨浏览器兼容</li>
+                    <li>保护隐私，本地处理</li>
+                </ul>
+                <h4>浏览器支持：</h4>
+                <p id="browser-support-info">正在检测...</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" data-modal="about-modal">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Help Modal -->
+    <div id="help-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>使用帮助</h3>
+                <button class="modal-close" data-modal="help-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <h4>如何使用：</h4>
+                <ol>
+                    <li>选择或拖拽图片文件到上传区域</li>
+                    <li>调整压缩设置（质量、尺寸、格式等）</li>
+                    <li>点击"压缩全部"开始处理</li>
+                    <li>下载压缩后的文件</li>
+                </ol>
+                <h4>压缩技巧：</h4>
+                <ul>
+                    <li>JPEG 格式适合照片，PNG 适合图标和截图</li>
+                    <li>降低质量可以显著减小文件大小</li>
+                    <li>调整尺寸是减小文件大小的有效方法</li>
+                    <li>WebP 格式通常有更好的压缩率</li>
+                </ul>
+                <h4>注意事项：</h4>
+                <ul>
+                    <li>处理大文件时请耐心等待</li>
+                    <li>建议一次处理不超过50个文件</li>
+                    <li>移动设备上建议处理较小的文件</li>
+                </ul>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" data-modal="help-modal">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Progress Modal -->
+    <div id="progress-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>压缩进度</h3>
+            </div>
+            <div class="modal-body">
+                <div class="progress-info">
+                    <p>正在处理: <span id="current-file">-</span></p>
+                    <p>进度: <span id="progress-text">0 / 0</span></p>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progress-fill"></div>
+                </div>
+                <div class="progress-stats" id="progress-stats"></div>
+            </div>
+            <div class="modal-footer">
+                <button id="cancel-compression-btn" class="btn btn-secondary">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <!-- Polyfills (load first) -->
+    <script src="js/polyfills/canvas-polyfill.js"></script>
+    <script src="js/polyfills/blob-polyfill.js"></script>
+    
+    <!-- Utilities -->
+    <script src="js/utils/browser-detect.js"></script>
+    <script src="js/utils/memory-monitor.js"></script>
+    <script src="js/utils/file-validator.js"></script>
+    
+    <!-- Core Engine -->
+    <script src="js/compressor/core-engine.js"></script>
+    
+    <!-- External Libraries (load only if needed) -->
+    <script>
+        // Dynamically load external libraries based on browser capabilities
+        window.addEventListener('DOMContentLoaded', function() {
+            const loadScript = (src) => {
+                return new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = src;
+                    script.onload = resolve;
+                    script.onerror = reject;
+                    document.head.appendChild(script);
+                });
+            };
+
+            // Load JSZip for batch download if needed
+            if (typeof JSZip === 'undefined') {
+                loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js').catch(() => {
+                    console.warn('Failed to load JSZip, batch download unavailable');
+                });
+            }
+
+            // Load FileSaver for better download experience
+            if (typeof saveAs === 'undefined') {
+                loadScript('https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js').catch(() => {
+                    console.warn('Failed to load FileSaver, using fallback download');
+                });
+            }
+        });
+    </script>
+    
+    <!-- Main Application -->
+    <script src="js/main.js"></script>
+
+    <!-- Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/sw.js').then(function(registration) {
+                    console.log('ServiceWorker registration successful');
+                }).catch(function(err) {
+                    console.log('ServiceWorker registration failed: ', err);
+                });
+            });
+        }
+    </script>
+</body>
+</html>
